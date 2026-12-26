@@ -1,0 +1,192 @@
+// Minimal Chromium Sync messages used by this research client.
+// Field numbers are the compatibility contract; unknown fields are preserved by
+// protobuf where possible. Source: chromium/components/sync/protocol.
+syntax = "proto2";
+package sync_pb;
+
+message EncryptedData {
+  optional string key_name = 1;
+  optional string blob = 2;
+  optional bytes blob_v2 = 3;
+  optional uint32 key_id_v2 = 4;
+}
+
+message GetUpdateTriggers {
+  repeated string notification_hint = 1;
+  optional bool client_dropped_hints = 2;
+  optional bool invalidations_out_of_sync = 3;
+  optional int64 local_modification_nudges = 4;
+  optional int64 data_type_refreshes = 5;
+  optional bool server_dropped_hints = 6;
+  optional bool initial_sync_in_progress = 7;
+  optional bool sync_for_resolve_conflicts = 8;
+}
+
+message DataTypeProgressMarker {
+  optional int32 data_type_id = 1;
+  optional bytes token = 2;
+  optional GetUpdateTriggers get_update_triggers = 5;
+}
+
+message GetUpdatesCallerInfo {
+  optional bool notifications_enabled = 2;
+}
+
+message GetUpdatesMessage {
+  optional GetUpdatesCallerInfo caller_info = 2;
+  optional bool fetch_folders = 3 [default = true];
+  repeated DataTypeProgressMarker from_progress_marker = 6;
+  optional bool streaming = 7 [default = false];
+  optional bool need_encryption_key = 8 [default = false];
+  optional int32 get_updates_origin = 9;
+}
+
+message ChipBag {
+  optional bytes server_chips = 1;
+}
+
+message CommitMessage {
+  repeated SyncEntity entries = 1;
+  optional string cache_guid = 2;
+}
+
+message ClientStatus {
+  optional bool is_sync_feature_enabled = 2;
+}
+
+message ClientToServerMessage {
+  required string share = 1;
+  optional int32 protocol_version = 2 [default = 99];
+  enum Contents {
+    COMMIT = 1;
+    GET_UPDATES = 2;
+    CLEAR_SERVER_DATA = 5;
+  }
+  required Contents message_contents = 3;
+  optional CommitMessage commit = 4;
+  optional GetUpdatesMessage get_updates = 5;
+  optional string store_birthday = 7;
+  optional ChipBag bag_of_chips = 11;
+  optional ClientStatus client_status = 13;
+}
+
+message SyncEntity {
+  optional string id_string = 1;
+  optional int64 version = 4;
+  optional int64 mtime = 5;
+  optional int64 ctime = 6;
+  optional string name = 7;
+  optional bool deleted = 18 [default = false];
+  optional EntitySpecifics specifics = 21;
+  optional string client_tag_hash = 23;
+}
+
+message EntitySpecifics {
+  optional EncryptedData encrypted = 1;
+  oneof specifics_variant {
+    PasswordSpecifics password = 45873;
+    NigoriSpecifics nigori = 47745;
+    WebauthnCredentialSpecifics webauthn_credential = 895275;
+  }
+}
+
+message GetUpdatesResponse {
+  repeated SyncEntity entries = 1;
+  optional int64 changes_remaining = 4;
+  repeated DataTypeProgressMarker new_progress_marker = 5;
+  repeated bytes encryption_keys = 6;
+}
+
+message ClientToServerResponse {
+  optional GetUpdatesResponse get_updates = 2;
+  optional int32 error_code = 4 [default = 100];
+  optional string error_message = 5;
+  optional string store_birthday = 6;
+  optional ChipBag new_bag_of_chips = 14;
+}
+
+message PasswordSpecifics {
+  optional EncryptedData encrypted = 1;
+  optional PasswordSpecificsData client_only_encrypted_data = 2;
+  optional PasswordSpecificsMetadata unencrypted_metadata = 3;
+  optional EncryptedData encrypted_notes_backup = 5;
+}
+
+message PasswordSpecificsMetadata {
+  optional string url = 1;
+  optional bool blacklisted = 2;
+}
+
+message PasswordSpecificsData {
+  optional int32 scheme = 1;
+  optional string signon_realm = 2;
+  optional string origin = 3;
+  optional string action = 4;
+  optional string username_element = 5;
+  optional string username_value = 6;
+  optional string password_element = 7;
+  optional string password_value = 8;
+  optional int64 date_created = 11;
+  optional bool blacklisted = 12;
+  optional int32 type = 13;
+  optional int32 times_used = 14;
+  optional string display_name = 15;
+  optional string avatar_url = 16;
+  optional string federation_url = 17;
+  optional int64 date_last_used = 18;
+  optional int64 date_password_modified_windows_epoch_micros = 20;
+}
+
+message NigoriKey {
+  optional bytes encryption_key = 3;
+  optional bytes mac_key = 4;
+}
+
+message EncryptionKeys {
+  repeated NigoriKey key = 2;
+}
+
+message NigoriSpecifics {
+  optional EncryptedData encryption_keybag = 1;
+  optional bool keybag_is_frozen = 2;
+  optional bool encrypt_everything = 24;
+  optional int32 passphrase_type = 30 [default = 1];
+  optional EncryptedData keystore_decryptor_token = 31;
+  optional int32 custom_passphrase_key_derivation_method = 45 [default = 0];
+  optional string custom_passphrase_key_derivation_salt = 46;
+}
+
+message WebauthnCredentialSpecifics {
+  optional bytes sync_id = 1;
+  optional bytes credential_id = 2;
+  optional string rp_id = 3;
+  optional bytes user_id = 4;
+  repeated bytes newly_shadowed_credential_ids = 5;
+  optional int64 creation_time = 6;
+  optional string user_name = 7;
+  optional string user_display_name = 8;
+  optional bool third_party_payment_support = 11;
+  optional int64 last_used_time_windows_epoch_micros = 13;
+  optional int32 key_version = 14;
+  optional int32 device_authorization_key_version = 18;
+  oneof encrypted_data {
+    bytes private_key = 9;
+    bytes encrypted = 12;
+    bytes security_domain_encrypted = 19;
+  }
+  optional bool edited_by_user = 15;
+  optional bool hidden = 16;
+  optional int64 hidden_time = 17;
+
+  message Encrypted {
+    optional bytes private_key = 1;
+    optional bytes hmac_secret = 2;
+    optional bytes cred_blob = 3;
+    optional bytes large_blob = 4;
+    optional uint64 large_blob_uncompressed_size = 5;
+  }
+
+  message SecurityDomainEncrypted {
+    optional bytes device_authorization_encrypted = 1;
+  }
+}
